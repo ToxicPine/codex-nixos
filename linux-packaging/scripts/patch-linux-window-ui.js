@@ -746,6 +746,36 @@ function applyLinuxEmbeddedWindowDecorationsPatch(currentSource) {
     patchedSource = patchedSource.replace(transparentLinuxTitleBarNeedle, transparentLinuxTitleBarPatch);
   }
 
+  const titleBarSyncCallNeedle = "let P=this.installWindowsTitleBarOverlaySync(j,l);";
+  const titleBarSyncCallPatch = "let P=this.installWindowsTitleBarOverlaySync(j,l,f);";
+  if (!patchedSource.includes(titleBarSyncCallPatch) && patchedSource.includes(titleBarSyncCallNeedle)) {
+    patchedSource = patchedSource.replace(titleBarSyncCallNeedle, titleBarSyncCallPatch);
+  }
+
+  const titleBarSyncMethodNeedle =
+    "installWindowsTitleBarOverlaySync(e,t){if(process.platform!==`win32`||t!==`primary`)return;let r=()=>{e.isDestroyed()||e.setTitleBarOverlay(xM())};return n.nativeTheme.on(`updated`,r),r(),()=>{n.nativeTheme.off(`updated`,r)}}";
+  const titleBarSyncMethodPatch =
+    "installWindowsTitleBarOverlaySync(e,t,r){if((process.platform!==`win32`&&process.platform!==`linux`)||t!==`primary`)return;let i=()=>{if(e.isDestroyed())return;let a=process.platform===`linux`?codexLinuxTitleBarOverlayColor(this.options.getGlobalStateForHost(r)):void 0;e.setTitleBarOverlay(xM(a))};return n.nativeTheme.on(`updated`,i),i(),()=>{n.nativeTheme.off(`updated`,i)}}";
+  if (!patchedSource.includes("installWindowsTitleBarOverlaySync(e,t,r){") && patchedSource.includes(titleBarSyncMethodNeedle)) {
+    patchedSource = patchedSource.replace(titleBarSyncMethodNeedle, titleBarSyncMethodPatch);
+  }
+
+  const refreshBackdropNeedle =
+    "r.setBackgroundColor(a),o!=null&&r.setBackgroundMaterial(o)}}registerContext";
+  const refreshBackdropPatch =
+    "r.setBackgroundColor(a),o!=null&&r.setBackgroundMaterial(o),process.platform===`linux`&&i===`primary`&&r.setTitleBarOverlay(xM(codexLinuxTitleBarOverlayColor(this.options.getGlobalStateForHost(e))))}}registerContext";
+  if (!patchedSource.includes(refreshBackdropPatch) && patchedSource.includes(refreshBackdropNeedle)) {
+    patchedSource = patchedSource.replace(refreshBackdropNeedle, refreshBackdropPatch);
+  }
+
+  const overlayColorHelperNeedle =
+    "function xM(){return{color:dM,symbolColor:n.nativeTheme.shouldUseDarkColors?bM:yM,height:vM}}";
+  const overlayColorHelperPatch =
+    "function codexLinuxTitleBarOverlayColor(t){if(process.platform!==`linux`)return;let r=CM(t.get(e.dr.APPEARANCE_THEME)??`system`),i=(r===`light`?t.get(e.dr.APPEARANCE_LIGHT_CHROME_THEME):t.get(e.dr.APPEARANCE_DARK_CHROME_THEME))?.surface;return typeof i===`string`&&/^#[0-9a-fA-F]{6}$/.test(i)?i.toLowerCase():n.nativeTheme.shouldUseDarkColors?`#111111`:pM}function xM(t){let r=n.nativeTheme.shouldUseDarkColors;return{color:t??dM,symbolColor:r?bM:yM,height:vM}}";
+  if (!patchedSource.includes("function codexLinuxTitleBarOverlayColor(") && patchedSource.includes(overlayColorHelperNeedle)) {
+    patchedSource = patchedSource.replace(overlayColorHelperNeedle, overlayColorHelperPatch);
+  }
+
   return patchedSource;
 }
 
