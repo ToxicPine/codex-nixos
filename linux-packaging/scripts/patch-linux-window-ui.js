@@ -738,6 +738,14 @@ function applyLinuxEmbeddedWindowDecorationsPatch(currentSource) {
     `(process.platform===\`win32\`||process.platform===\`linux\`)?${overlayObject}:{}`,
   );
 
+  const transparentLinuxTitleBarNeedle =
+    "===`linux`?{titleBarStyle:`hidden`,titleBarOverlay:xM()}";
+  const transparentLinuxTitleBarPatch =
+    "===`linux`?{titleBarStyle:`hidden`,titleBarOverlay:xM(),transparent:!0}";
+  if (patchedSource.includes(transparentLinuxTitleBarNeedle) && !patchedSource.includes(transparentLinuxTitleBarPatch)) {
+    patchedSource = patchedSource.replace(transparentLinuxTitleBarNeedle, transparentLinuxTitleBarPatch);
+  }
+
   return patchedSource;
 }
 
@@ -805,6 +813,51 @@ function applyLinuxSetIconPatch(currentSource, iconAsset) {
     readyRegex,
     `process.platform===\`linux\`&&${windowVar}.setIcon(${iconPathExpression}),${match[0]}`,
   );
+}
+
+
+function applyLinuxTitleBarRendererLayoutPatch(currentSource) {
+  let patchedSource = currentSource;
+
+  const windowsMenuBarNeedle =
+    "function Gt(){let{platform:e}=Pe();return e===`windows`&&window.electronBridge?.showApplicationMenu!=null}";
+  const linuxMenuBarPatch =
+    "function Gt(){let{platform:e}=Pe();return(e===`windows`||e===`linux`)&&window.electronBridge?.showApplicationMenu!=null}";
+  if (!patchedSource.includes(linuxMenuBarPatch) && patchedSource.includes(windowsMenuBarNeedle)) {
+    patchedSource = patchedSource.replace(windowsMenuBarNeedle, linuxMenuBarPatch);
+  }
+
+  const headerRightNeedle = "style:t?{left:c}:{}";
+  const headerRightPatch = "style:t?{left:c,right:`var(--spacing-token-safe-header-right)`}:{}";
+  if (!patchedSource.includes(headerRightPatch) && patchedSource.includes(headerRightNeedle)) {
+    patchedSource = patchedSource.replace(headerRightNeedle, headerRightPatch);
+  }
+
+  const shellSafeAreaNeedle =
+    've={"--spacing-token-safe-header-left":`${E.left}px`,"--spacing-token-safe-header-right":`${E.right}px`,width:';
+  const shellSafeAreaPatch =
+    've={"--spacing-token-safe-header-left":`max(${E.left}px, env(titlebar-area-x, 0px))`,"--spacing-token-safe-header-right":`max(${E.right}px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)))`,"--height-toolbar-sm":`max(36px, env(titlebar-area-height, 0px))`,"--inset-toolbar-sm":`var(--height-toolbar-sm)`,width:';
+  if (!patchedSource.includes(shellSafeAreaPatch) && patchedSource.includes(shellSafeAreaNeedle)) {
+    patchedSource = patchedSource.replace(shellSafeAreaNeedle, shellSafeAreaPatch);
+  }
+
+  return patchedSource;
+}
+
+function applyLinuxWindowControlsSafeAreaPatch(currentSource) {
+  const linuxSafeAreaNeedle = "a.includes(`linux`)?c.linux:c.default";
+  const previousLinuxSafeAreaPatch = "a.includes(`linux`)?n??c.linux:c.default";
+  const linuxSafeAreaPatch =
+    "a.includes(`linux`)?n==null?c.linux:n.left>0&&n.right===0?n:{left:Math.max(n.left,c.linux.left),right:Math.max(n.right,c.linux.right)}:c.default";
+
+  if (currentSource.includes(linuxSafeAreaPatch)) return currentSource;
+  if (currentSource.includes(previousLinuxSafeAreaPatch)) {
+    return currentSource.replace(previousLinuxSafeAreaPatch, linuxSafeAreaPatch);
+  }
+  if (currentSource.includes(linuxSafeAreaNeedle)) {
+    return currentSource.replace(linuxSafeAreaNeedle, linuxSafeAreaPatch);
+  }
+  return currentSource;
 }
 
 function applyLinuxOpaqueBackgroundPatch(currentSource) {
@@ -1908,6 +1961,18 @@ function patchExtractedApp(extractedDir, options = {}) {
       /^index-.*\.js$/,
       applyLinuxAppSunsetPatch,
       `WARN: Could not find webview index bundle in ${path.join(extractedDir, "webview", "assets")} — skipping app sunset gate patch`,
+    ],
+    [
+      "linux-titlebar-renderer-layout",
+      /^index-.*\.js$/,
+      applyLinuxTitleBarRendererLayoutPatch,
+      `WARN: Could not find webview index bundle in ${path.join(extractedDir, "webview", "assets")} — skipping Linux titlebar renderer layout patch`,
+    ],
+    [
+      "linux-window-controls-safe-area",
+      /^index-.*\.js$/,
+      applyLinuxWindowControlsSafeAreaPatch,
+      `WARN: Could not find webview index bundle in ${path.join(extractedDir, "webview", "assets")} — skipping Linux window controls safe-area patch`,
     ],
     [
       "opaque-window-default-code-theme",
