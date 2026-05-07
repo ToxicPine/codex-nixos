@@ -1,0 +1,11 @@
+{
+  "name": "codex-desktop-native-node-modules",
+  "private": true,
+  "dependencies": {
+    "better-sqlite3": "12.8.0",
+    "node-pty": "1.1.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "4.0.1"
+  }
+}
