@@ -710,6 +710,37 @@ function applyLinuxFileManagerPatch(currentSource) {
   return patchedSource;
 }
 
+
+function applyLinuxEmbeddedWindowDecorationsPatch(currentSource) {
+  let patchedSource = currentSource;
+
+  const titlebarNeedles = [
+    {
+      needle: "process.platform===`win32`?{titleBarStyle:`hidden`,titleBarOverlay:",
+      replacement:
+        "(process.platform===`win32`||process.platform===`linux`)?{titleBarStyle:`hidden`,titleBarOverlay:",
+    },
+    {
+      needle: "process.platform===`win32`?{titleBarStyle:`hiddenInset`",
+      replacement: "(process.platform===`win32`||process.platform===`linux`)?{titleBarStyle:`hiddenInset`",
+    },
+  ];
+
+  for (const { needle, replacement } of titlebarNeedles) {
+    if (patchedSource.includes(replacement)) continue;
+    if (patchedSource.includes(needle)) {
+      patchedSource = patchedSource.replaceAll(needle, replacement);
+    }
+  }
+
+  const win32OverlayRegex = /(?<!\|\|process\.platform===`linux`)process\.platform===`win32`\?(\{titleBarOverlay:\{[^{}]*\}\}):\{\}/g;
+  patchedSource = patchedSource.replace(win32OverlayRegex, (_match, overlayObject) =>
+    `(process.platform===\`win32\`||process.platform===\`linux\`)?${overlayObject}:{}`,
+  );
+
+  return patchedSource;
+}
+
 function applyLinuxWindowOptionsPatch(currentSource, iconAsset) {
   if (iconAsset == null) {
     return currentSource;
@@ -1741,6 +1772,7 @@ function patchMainBundleSource(source, iconAsset) {
     iconAsset == null ? null : `process.resourcesPath+\`/../content/webview/assets/${iconAsset}\``;
   const enableComputerUseUi = isComputerUseUiEnabled();
   patched = applyLinuxQuitGuardPatch(patched);
+  patched = applyLinuxEmbeddedWindowDecorationsPatch(patched);
   patched = applyLinuxWindowOptionsPatch(patched, iconAsset);
   patched = applyLinuxMenuPatch(patched);
   patched = applyLinuxSetIconPatch(patched, iconAsset);
